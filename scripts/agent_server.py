@@ -37,7 +37,7 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
 
-STATE_DIR = Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local" / "state") / "claude-phone-server"
+STATE_DIR = Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local" / "state") / "agent-server"
 STATE_FILE = STATE_DIR / "state.json"
 SOCK = STATE_DIR / "daemon.sock"
 LOCK = STATE_DIR / "daemon.lock"
@@ -51,7 +51,7 @@ RC_HEALTHY_SECONDS = 60
 RC_STOP_SECONDS = 10
 LOG_BYTES = 10 * 1024 * 1024
 LOG_BACKUPS = 2
-NOT_RUNNING = "the claude-phone-server daemon is not running; run scripts/install.py to install and start it"
+NOT_RUNNING = "the agent-server daemon is not running; re-run the install that set it up (./install --repo PATH in agent-server's folder)"
 SUDO_HELP = "sudo -n pmset failed; add the sudoers rule with scripts/install_sudoers.py"
 
 log = logging.getLogger("daemon")
@@ -97,7 +97,7 @@ def read_lid_closed() -> bool:
 
 
 def notify(text: str) -> None:
-    script = f'display notification "{text}" with title "claude-phone-server"'
+    script = f'display notification "{text}" with title "agent-server"'
     try:
         run(["osascript", "-e", script])
     except Exception:
@@ -488,7 +488,7 @@ def cmd_daemon(args: argparse.Namespace) -> int:
     try:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
     except BlockingIOError:
-        print("another claude-phone-server daemon is running", file=sys.stderr)
+        print("another agent-server daemon is running", file=sys.stderr)
         return 1
     log.setLevel(logging.INFO)
     log.addHandler(rotating(DAEMON_LOG))
@@ -582,7 +582,7 @@ def cmd_status(args: argparse.Namespace) -> int:
     reply = request({"op": "status"})
     if reply is None:
         w = load_wanted()
-        print("daemon   not running; run scripts/install.py to start it")
+        print("daemon   not running; re-run the install that set it up (./install --repo PATH in agent-server's folder)")
         print(f"awake    wanted {on_off(w['awake'])}")
         print(f"rc       wanted {on_off(w['rc'])}")
         return 1
@@ -955,7 +955,7 @@ def frame(
         return b("│") + body + " " * max(0, inner - visible(body)) + b("│")
 
     clock = fg(DIM, datetime.now().strftime("%H:%M:%S"))
-    lines = [rule("╭", fg(WHITE, "claude-phone-server", True), "╮", clock), row()]
+    lines = [rule("╭", fg(WHITE, "agent-server", True), "╮", clock), row()]
     face, words = mood(state, tick)
     lines += [row(f"{face}  {words}"), row()]
     if state:
@@ -1070,7 +1070,7 @@ def cmd_ui(args: argparse.Namespace) -> int:
 
 def main() -> int:
     parser = argparse.ArgumentParser(
-        prog="claude-phone-server",
+        prog="agent-server",
         description=__doc__,
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )

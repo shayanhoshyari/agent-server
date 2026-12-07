@@ -1,4 +1,4 @@
-# claude-phone-server design
+# agent-server design
 
 Lets you use your Mac from the Claude phone app with the lid closed. This file is the spec; the code follows it, and `SKILL.md` links here instead of repeating it.
 
@@ -30,7 +30,7 @@ package "**Read by the ui only**" {
   rectangle "md-viewer list --json\nevery 30 s" as mdv
 }
 package "**Daemon**" {
-  rectangle "claude-phone-server daemon\nalways running, kept up by launchd" as daemon
+  rectangle "agent-server daemon\nalways running, kept up by launchd" as daemon
   file "state.json\nwanted" as state
 }
 package "**What happens**" {
@@ -51,7 +51,7 @@ daemon --> rc
 
 The daemon is the only process that acts, reads macOS, or writes a file. Clients only talk to it.
 
-- **Daemon** (`claude-phone-server daemon`). launchd starts it at login and again if it dies (`KeepAlive`, which implies `RunAtLoad`), so it is always running. With both parts off it sits idle. It:
+- **Daemon** (`agent-server daemon`). launchd starts it at login and again if it dies (`KeepAlive`, which implies `RunAtLoad`), so it is always running. With both parts off it sits idle. It:
   - answers requests on the socket, applies them, and replies with the new state;
   - checks power and the lid every 30 s, the one thing no request tells it about;
   - notices at once when `claude remote-control` exits, since it is its parent, and starts it again if rc is wanted: up to 3 tries, 10 s apart, then it gives up and status says so with the count. A run that lasted 60 s or more counts as healthy, so the next exit starts the count over. `rc on` starts over too;
@@ -76,17 +76,17 @@ Turning rc off ends the sessions started from the phone, since they are children
 ## Command line
 
 ```
-claude-phone-server ui              live dashboard: toggles, limits, sessions, md-viewer (see ui)
-claude-phone-server status          status once, for agents
-claude-phone-server awake on | off
-claude-phone-server rc on | off
-claude-phone-server on | off        both parts together
-claude-phone-server logs            tail rc.log
-claude-phone-server daemon --repo PATH
-                                    run by launchd, not by hand
+agent-server ui              live dashboard: toggles, limits, sessions, md-viewer (see ui)
+agent-server status          status once, for agents
+agent-server awake on | off
+agent-server rc on | off
+agent-server on | off        both parts together
+agent-server logs            tail rc.log
+agent-server daemon --repo PATH
+                             run by launchd, not by hand
 ```
 
-With no subcommand it prints help. If the daemon is not running, a command says so and points to `scripts/install.py`, exiting 1. `awake`, `rc`, `on` and `off` print the status after the change.
+With no subcommand it prints help. If the daemon is not running, a command says so and points to `./install --repo PATH`, exiting 1. `awake`, `rc`, `on` and `off` print the status after the change.
 
 Status looks like:
 
@@ -103,10 +103,10 @@ rc       wanted OFF, stopped
 
 ## ui
 
-`claude-phone-server ui` is a full-screen dashboard for the terminal tab left open on this Mac: the two parts, the usage limits, every Claude Code session (so phone-started ones, which have no tab, can be seen), and the md-viewer servers. It runs on the terminal's alternate screen, so quitting leaves the terminal as it was. Stdlib only: ANSI 256 colors and box drawing, nothing wider than one column.
+`agent-server ui` is a full-screen dashboard for the terminal tab left open on this Mac: the two parts, the usage limits, every Claude Code session (so phone-started ones, which have no tab, can be seen), and the md-viewer servers. It runs on the terminal's alternate screen, so quitting leaves the terminal as it was. Stdlib only: ANSI 256 colors and box drawing, nothing wider than one column.
 
 ```
-╭─ claude-phone-server ─────────────────────────────── 14:32:07 ─╮
+╭─ agent-server ────────────────────────────────────── 14:32:07 ─╮
 │                                                                │
 │   (•ᴗ•)  holding the Mac awake, lid closed                     │
 │                                                                │
@@ -154,20 +154,20 @@ In this folder:
 - `DESIGN.md`: this file.
 - `README.md`: what it is and how to install it, for people. `LICENSE`, `CHANGELOG.md`, and a `Makefile` with `lint` and `publish` go with it.
 - `AGENTS.md`: development notes.
-- `scripts/claude_phone_server.py`: one PEP 723 script, stdlib only.
-- `scripts/install_sudoers.py`: installs the sudoers rule (see sudo below), checked with `visudo` first. Run once by hand.
-- `scripts/install.py`: fills the LaunchAgent template and loads it, see launchd below.
-- `scripts/uninstall.py`: turns both parts off, stops and unloads the daemon, deletes its LaunchAgent, and deletes the sudoers rule. Keeps the state folder and the command and skill links.
+- `scripts/agent_server.py`: one PEP 723 script, stdlib only.
+- `scripts/install_sudoers.py`: installs the sudoers rule as `/etc/sudoers.d/agent-server` (see sudo below), checked with `visudo` first. Run once by hand.
+- `scripts/uninstall_sudoers.py`: sets `disablesleep` 0 and deletes the sudoers rule. Run by hand after `uninstall`.
+- `install` and `uninstall`: link the command and the skill, and fill in and load the LaunchAgent (see launchd below), or undo that. They are the same generic pair as in the author's other published tools and run none of this tool's scripts. Stopping the daemon (`uninstall` boots it out) turns both parts off. Both keep the state folder.
 - `scripts/publish.py`: mirrors this folder to the public repo; not published itself.
-- `bin/claude-phone-server`: a symlink to it.
-- `launchd/com.xiaoverse.claude-phone-server.plist`: the LaunchAgent, as a template.
-- `SKILL.md`: lets any session, including one from the phone, check status and turn either part on or off. Links to `DESIGN.md` instead of repeating it.
+- `bin/agent-server`: a symlink to it, the command the skill calls.
+- `launchd/com.xiaoverse.agent-server.plist`: the LaunchAgent, as a template.
+- `skills/xv-agent-server/SKILL.md`: the skill. Lets any session, including one from the phone, check status and turn either part on or off. Links to `DESIGN.md` instead of repeating it.
 
-At run time, in `$XDG_STATE_HOME/claude-phone-server/` (default `~/.local/state/claude-phone-server/`): `state.json`, `daemon.sock`, `daemon.lock`, `daemon.log`, `rc.log`.
+At run time, in `$XDG_STATE_HOME/agent-server/` (default `~/.local/state/agent-server/`): `state.json`, `daemon.sock`, `daemon.lock`, `daemon.log`, `rc.log`.
 
 ## Details
 
-- **launchd.** `launchd/<label>.plist` is a template. `scripts/install.py --repo PATH` fills its placeholders (`{{HOME}}`, `{{REPO}}`, `{{DIR}}` for this folder, `{{UV}}`, and `{{PATH}}`, one that finds `uv` and `claude`, since launchd's is minimal), copies it to `~/Library/LaunchAgents/`, and reloads the job. It copies rather than links, since macOS can refuse a symlinked plist. `ProgramArguments` holds absolute paths to `uv` and the script. In the author's monorepo, its shared install script fills the same placeholders instead, with `{{REPO}}` the monorepo root. `scripts/uninstall.py` removes the LaunchAgent.
+- **launchd.** `launchd/<label>.plist` is a template. `./install --repo PATH` fills its placeholders (`{{HOME}}`, `{{REPO}}`, `{{DIR}}` for this folder, `{{UV}}`, and `{{PATH}}`, one that finds `uv` and `claude`, since launchd's is minimal), copies it to `~/Library/LaunchAgents/`, and reloads the job. It copies rather than links, since macOS can refuse a symlinked plist. `ProgramArguments` holds absolute paths to `uv` and the script. In the author's monorepo, its shared install script fills the same placeholders instead, with `{{REPO}}` the monorepo root. `./uninstall` removes the LaunchAgent.
 - **Starting rc.** `claude remote-control --name <repo folder name> --no-create-session-in-dir`, run from the repo root with stdin on `/dev/null`, output to `rc.log`. The flag stops each start from leaving another empty session in the app. No `--permission-mode`: sessions started from the phone follow `settings.json`, like any other session. `claude` is found on the daemon's `PATH`.
 - **Stopping rc.** SIGTERM, then SIGKILL if it is still running after 10 s.
 - **One server, at the root.** Sessions started there load each subfolder's `AGENTS.md` and `.claude/skills/` when they touch it, so one server covers the whole repo. A subfolder's `.mcp.json` only loads when Claude starts in that folder.

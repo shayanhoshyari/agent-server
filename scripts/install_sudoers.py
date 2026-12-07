@@ -3,7 +3,7 @@
 # requires-python = ">=3.12"
 # dependencies = []
 # ///
-"""Let claude-phone-server keep the Mac awake without asking for a password.
+"""Let agent-server keep the Mac awake without asking for a password.
 
 Keeping the Mac awake with the lid closed takes `pmset -a disablesleep 1`, which only root can
 run. The daemon can't type a password, so this installs one sudo rule:
@@ -14,8 +14,8 @@ It means your user may run exactly those two commands as root with no password. 
 `sudo` still asks for one.
 
 sudo only reads rules from /etc/sudoers and from the files in /etc/sudoers.d/, so the line goes
-in its own file there, /etc/sudoers.d/claude-phone-server. A file of its own leaves
-/etc/sudoers untouched (macOS updates can replace it), and uninstall.py removes it.
+in its own file there, /etc/sudoers.d/agent-server. A file of its own leaves
+/etc/sudoers untouched (macOS updates can replace it), and uninstall_sudoers.py removes it.
 
 Steps:
   1. Write the line to a temp file.
@@ -34,7 +34,7 @@ import subprocess
 import sys
 import tempfile
 
-RULE_FILE = "/etc/sudoers.d/claude-phone-server"
+RULE_FILE = "/etc/sudoers.d/agent-server"
 PMSET = "/usr/bin/pmset"
 
 
