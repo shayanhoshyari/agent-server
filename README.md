@@ -1,5 +1,10 @@
 # agent-server
 
+> [!TIP]
+> This tool is one part of a larger setup. [xiaoverse-operating-model](https://github.com/shayanhoshyari/xiaoverse-operating-model)
+> shows how I run life admin, projects and agent tools from one git repo of markdown, and how
+> this tool fits in with the others.
+
 Use your Mac from the Claude phone app with the lid closed, packaged as a [Claude Code](https://claude.com/claude-code) skill. A small daemon does two things, each turned on or off on its own:
 
 - **awake**: keeps the Mac awake with the lid closed while it is on AC power (`pmset -a disablesleep 1`), and lets it sleep again on battery.
