@@ -767,11 +767,13 @@ class MdViewers(Poller):
             raise RuntimeError(f"md-viewer list failed: {e}") from e
 
 
-USAGE_LINE = re.compile(r"^Current (?P<what>.+?): (?P<pct>\d+)% used(?: · resets (?P<when>.+?))?\s*$")
+USAGE_LINE = re.compile(
+    r"^Current (?P<what>.+?): (?P<pct>\d+)% used(?: · (?!resets )[^·]*?)*(?: · resets (?P<when>.+?))?\s*$"
+)
 
 
 def usage_rows(text: str, today: datetime | None = None) -> list[dict]:
-    """The `Current <what>: N% used · resets <when>` lines of `/usage`, as label, percent and reset time."""
+    """The `Current <what>: N% used [· <progress>] · resets <when>` lines of `/usage`, as label, percent and reset time."""
     today = today or datetime.now()
     rows = []
     for line in text.splitlines():

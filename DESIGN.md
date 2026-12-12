@@ -135,7 +135,7 @@ rc       wanted OFF, stopped
 - **Parts.** One line each, with a dot: green on, yellow paused or retrying, red error or failed, dim off. rc's dot pulses while it runs. awake shows the power source, a battery bar and the lid; rc its uptime, process ID and folder, or what `status` says.
 - **Limits.**
   - Source: `claude -p /usage --no-session-persistence`, run in a thread every 2 min and on `m`, from the state folder so no project's settings load. It is a local command: no model call, no tokens, about 2.5 s. The flag keeps each run from saving a transcript.
-  - One row per `Current <what>: N% used · resets <when>` line: the label (`session`, `week`, `week Fable`), a bar (green under 50%, yellow under 80%, red), the percent, and the reset time without the time zone, and without the date when it is today.
+  - One row per `Current <what>: N% used · resets <when>` line: the label (`session`, `week`, `week Fable`), a bar (green under 50%, yellow under 80%, red), the percent, and the reset time without the time zone, and without the date when it is today. Other `· ` parts between the percent and `resets`, such as `1h 22m of 5h` or `day 4 of 7`, are skipped.
   - That is display text, so a Claude Code update could change it; with no matching line the section says `couldn't read /usage`.
   - Rejected: saving `rate_limits` from the status line's input (it ties the status line to this ui, and is fresh only when a session finishes a turn), and asking the endpoint behind `/usage` with the keychain login token (undocumented, and it means handling credentials).
 - **Sessions.**
