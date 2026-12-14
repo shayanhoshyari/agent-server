@@ -1,4 +1,4 @@
-#!/usr/bin/env -S uv run --no-project --script
+#!/usr/bin/env -S uv run --quiet --no-project --script
 # /// script
 # requires-python = ">=3.12"
 # dependencies = []

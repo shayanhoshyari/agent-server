@@ -1,4 +1,4 @@
-#!/usr/bin/env -S uv run --no-project --script
+#!/usr/bin/env -S uv run --quiet --no-project --script
 # /// script
 # requires-python = ">=3.12"
 # dependencies = []
@@ -151,6 +151,13 @@ class Rc:
     recent: list[str] = field(default_factory=list)
 
 
+def rc_env() -> dict[str, str]:
+    """The environment for `claude remote-control`, which its sessions inherit (see DESIGN.md)."""
+    env = {k: v for k, v in os.environ.items() if k != "VIRTUAL_ENV"}
+    env["SHELL"] = "/bin/bash"
+    return env
+
+
 class Daemon:
     def __init__(self, repo: Path) -> None:
         self.repo = repo
@@ -271,6 +278,7 @@ class Daemon:
             proc = await asyncio.create_subprocess_exec(
                 *cmd,
                 cwd=self.repo,
+                env=rc_env(),
                 stdin=subprocess.DEVNULL,
                 stdout=asyncio.subprocess.PIPE,
                 stderr=asyncio.subprocess.STDOUT,
@@ -1072,6 +1080,7 @@ def cmd_ui(args: argparse.Namespace) -> int:
 
 def main() -> int:
     parser = argparse.ArgumentParser(
+        epilog="Agents: load the xv-agent-server skill first; it is the usage guide.",
         prog="agent-server",
         description=__doc__,
         formatter_class=argparse.RawDescriptionHelpFormatter,
