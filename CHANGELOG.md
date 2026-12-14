@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.2.0 - 2026-12-14
 
 - Sessions started from the phone run their shell commands in bash (`SHELL=/bin/bash`), and no longer inherit the daemon's `VIRTUAL_ENV`, which made `uv` print a warning in every tool call.
 - The scripts' `uv run` shebangs pass `--quiet`, so uv's install lines stay out of the output.
