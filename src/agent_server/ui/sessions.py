@@ -9,7 +9,7 @@ import time
 from pathlib import Path
 
 from agent_server.ui.poller import run_text
-from agent_server.ui.style import CYAN, DIM, GREEN, RED, WHITE, duration, fg, fit, link, rel_folder
+from agent_server.ui.style import CYAN, DIM, GREEN, PULSE, RED, WHITE, duration, fg, fit, link, rel_folder
 
 SESSIONS_SECONDS = 5
 SESSIONS_DIR = Path.home() / ".claude" / "sessions"
@@ -85,7 +85,7 @@ def session_lines(
     lines = []
     for s, name, folder, age in zip(rows, names, folders, ages, strict=True):
         if s["state"] == "busy":
-            dot, status = fg(GREEN if tick % 2 == 0 else 28, "◉"), fg(GREEN, "busy".ljust(status_w))
+            dot, status = fg(GREEN if tick % 2 == 0 else PULSE, "◉"), fg(GREEN, "busy".ljust(status_w))
         elif s["state"] == "error":
             dot, status = fg(RED, "●"), fg(RED, "error".ljust(status_w))
         else:
