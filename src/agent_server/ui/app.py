@@ -19,10 +19,8 @@ from agent_server.ui.codex import CodexLimits, CodexSessions, Sockets
 from agent_server.ui.draw import Sources, frame, screen
 from agent_server.ui.mdviewer import MdViewers, mdv_name
 from agent_server.ui.sessions import SESSIONS_SECONDS, read_sessions
-from agent_server.ui.style import ASK_BACKGROUND, read_background
 from agent_server.ui.usage import Usage
 
-BACKGROUND_SECONDS = 5
 KEYS = {"a": "awake", "r": "claude_rc", "c": "codex_rc"}
 
 
@@ -62,7 +60,7 @@ def run() -> int:
 
     try:
         tty.setcbreak(fd)
-        sys.stdout.write("\x1b[?1049h\x1b[?25l\x1b[2J" + ASK_BACKGROUND)
+        sys.stdout.write("\x1b[?1049h\x1b[?25l\x1b[2J")
         draw()
         next_tick = time.monotonic() + 1
         while True:
@@ -93,13 +91,10 @@ def run() -> int:
             if fd in ready:
                 key = os.read(fd, 1).decode(errors="ignore").lower()
                 if key == "\x1b":
-                    # The terminal's background color, or an arrow or other special key:
-                    # read the whole escape sequence, so "\x1b[A" does not read as "a"
-                    # and toggle awake.
-                    rest = b""
+                    # An arrow or other special key: drop the rest of its escape
+                    # sequence, so "\x1b[A" does not read as "a" and toggle awake.
                     while select.select([fd], [], [], 0.02)[0]:
-                        rest += os.read(fd, 64)
-                    read_background(rest.decode(errors="ignore"))
+                        os.read(fd, 64)
                     key = ""
                 if state and key in KEYS:
                     part = KEYS[key]
@@ -123,13 +118,11 @@ def run() -> int:
             if time.monotonic() >= next_tick:
                 tick += 1
                 next_tick = time.monotonic() + 1
-                if tick % BACKGROUND_SECONDS == 0:
-                    sys.stdout.write(ASK_BACKGROUND)
             draw()
     except KeyboardInterrupt:
         return 0
     finally:
-        termios.tcsetattr(fd, termios.TCSAFLUSH, old)  # drops a background reply still unread
+        termios.tcsetattr(fd, termios.TCSADRAIN, old)
         sys.stdout.write("\x1b[?25h\x1b[?1049l")
         sys.stdout.flush()
         s.close()

@@ -11,21 +11,7 @@ from agent_server.paths import SOCKET_SECONDS
 from agent_server.ui.codex import CodexLimits, CodexSessions
 from agent_server.ui.mdviewer import MdViewers, mdv_lines
 from agent_server.ui.sessions import claude_rows, session_lines
-from agent_server.ui.style import (
-    ACCENT,
-    CYAN,
-    DIM,
-    GREEN,
-    PULSE,
-    RED,
-    TRACK,
-    WHITE,
-    YELLOW,
-    clip,
-    duration,
-    fg,
-    visible,
-)
+from agent_server.ui.style import ACCENT, CYAN, DIM, GREEN, RED, WHITE, YELLOW, clip, duration, fg, visible
 from agent_server.ui.usage import Usage, usage_lines
 
 
@@ -43,7 +29,7 @@ class Sources:
 def battery_bar(charge: int, cells: int = 10) -> str:
     color = RED if charge < 20 else YELLOW if charge < 50 else GREEN
     full = round(charge / 100 * cells)
-    return fg(color, "█" * full) + fg(TRACK, "░" * (cells - full)) + " " + fg(color, f"{charge}%")
+    return fg(color, "█" * full) + fg(238, "░" * (cells - full)) + " " + fg(color, f"{charge}%")
 
 
 def mood(state: dict | None, tick: int) -> tuple[str, str]:
@@ -98,7 +84,7 @@ def part_lines(state: dict, tick: int) -> list[str]:
 def server_line(head, r: dict, name: str, want: bool, tick: int, detail: str | None) -> str:
     """A remote-control server's part line: uptime, process ID and `detail` while it runs."""
     if r["running"]:
-        pulse = GREEN if tick % 2 == 0 else PULSE
+        pulse = GREEN if tick % 2 == 0 else 28
         since = duration(time.time() - r["since"]) if r["since"] else "?"
         text = f"up {fg(WHITE, since, True)} {fg(DIM, '·')} pid {r['pid']}"
         if detail:

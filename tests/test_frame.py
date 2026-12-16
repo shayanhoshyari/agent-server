@@ -7,7 +7,6 @@ import time
 
 import pytest
 
-from agent_server.ui import style
 from agent_server.ui.codex import CodexLimits, CodexSessions, Sockets
 from agent_server.ui.draw import Sources, frame
 from agent_server.ui.mdviewer import MdViewers
@@ -162,14 +161,3 @@ def test_footer_shortens() -> None:
     narrow = plain(frame(state(), sources(), tick=0, note="", cols=66)).splitlines()[-1]
     assert "m refresh · ctrl-c quit" in wide
     assert "c codex-rc · 1-9 open · m · ctrl-c" in narrow
-
-
-def test_palette_follows_the_background(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(style, "light_background", False)
-    style.read_background("]11;rgb:ffff/ffff/ffff\x1b\\")
-    light = "".join(frame(state(), sources(), tick=0, note="", cols=80))
-    assert "38;5;235m" in light and "38;5;255m" not in light
-    style.read_background("[A")  # an arrow key changes nothing
-    assert style.light_background
-    style.read_background("]11;rgb:1e1e/1e1e/1e1e\x07")
-    assert "38;5;255m" in "".join(frame(state(), sources(), tick=0, note="", cols=80))

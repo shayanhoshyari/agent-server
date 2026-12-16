@@ -1,9 +1,5 @@
 # Changelog
 
-## Unreleased
-
-- The dashboard is readable on light terminals: it asks the terminal for its background color and uses a darker palette on a light one, following a switch while it is open.
-
 ## 0.3.0 - 2026-12-15
 
 - New part, **codex-rc**: a `codex remote-control` server kept running from the repo root, so the ChatGPT app can start Codex sessions on the Mac. Its sessions get full access with no approval prompts, set by flags on its command only. `agent-server codex-rc pair` prints the code the ChatGPT app asks for the first time. `codex` must be on the daemon's `PATH`, in the same folder as `claude`.
