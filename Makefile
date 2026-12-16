@@ -1,9 +1,14 @@
 UV := $(shell command -v uv 2>/dev/null)
 
-.PHONY: lint publish _check_uv
+.PHONY: lint test publish _check_uv
 
 lint: _check_uv
-	$(UV) tool run ruff check scripts
+	$(UV) run ruff check src tests
+	$(UV) run ruff format --check src tests
+	$(UV) run ty check src tests
+
+test: _check_uv
+	$(UV) run pytest -q tests
 
 publish: _check_uv
 	$(UV) run --script scripts/publish.py

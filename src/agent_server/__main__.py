@@ -1,0 +1,98 @@
+"""Keep this Mac usable from the Claude and ChatGPT phone apps with the lid closed.
+
+Three parts, each on or off on its own:
+  awake      the Mac stays awake with the lid closed while on AC power
+  claude-rc  one `claude remote-control` server runs in a folder you choose, named after it
+  codex-rc   one `codex remote-control` server runs there too; the phone picks each session's folder
+
+A daemon run by launchd does all the work; every other command is a client that talks to it
+over a Unix socket. DESIGN.md in the tool's folder is the spec.
+"""
+
+from __future__ import annotations
+
+import argparse
+import os
+import sys
+
+from agent_server import client
+from agent_server.daemon import load_wanted
+from agent_server.paths import CLAUDE_RC_LOG, CODEX_RC_LOG
+
+PARTS = {"awake": "awake", "claude-rc": "claude_rc", "codex-rc": "codex_rc"}
+LOGS = {"claude-rc": CLAUDE_RC_LOG, "codex-rc": CODEX_RC_LOG}
+
+
+def cmd_status() -> int:
+    reply = client.request({"op": "status"})
+    if reply is None:
+        w = load_wanted()
+        print(
+            "daemon     not running; re-run the install that set it up (./install --repo PATH in agent-server's folder)"
+        )
+        for part, key in PARTS.items():
+            print(f"{part.ljust(10)} wanted {client.on_off(w[key])}")
+        return 1
+    return client.print_reply(reply)
+
+
+def cmd_set(change: dict[str, bool]) -> int:
+    return client.print_reply(client.request({"op": "set", **change}))
+
+
+def cmd_logs(part: str) -> int:
+    os.execvp("tail", ["tail", "-n", "50", "-F", str(LOGS[part])])
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(
+        epilog="Agents: load the xv-agent-server skill first; it is the usage guide.",
+        prog="agent-server",
+        description=__doc__,
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+    )
+    sub = parser.add_subparsers(dest="cmd")
+    sub.add_parser("ui", help="live dashboard: toggles, md-viewer servers")
+    sub.add_parser("status", help="status once, for agents")
+    sub.add_parser("awake", help="turn awake on or off").add_argument("value", choices=["on", "off"])
+    sub.add_parser("claude-rc", help="turn claude-rc on or off, or tail its log").add_argument(
+        "value", choices=["on", "off", "logs"]
+    )
+    sub.add_parser("codex-rc", help="turn codex-rc on or off, tail its log, or pair the phone").add_argument(
+        "value", choices=["on", "off", "logs", "pair"]
+    )
+    sub.add_parser("on", help="all three parts on")
+    sub.add_parser("off", help="all three parts off")
+    p = sub.add_parser("daemon", help="run by launchd, not by hand")
+    p.add_argument("--repo", required=True, help="folder the servers run in; claude-rc is named after it")
+    args = parser.parse_args()
+
+    match args.cmd:
+        case None:
+            parser.print_help()
+            return 0
+        case "claude-rc" | "codex-rc" if args.value == "logs":
+            return cmd_logs(args.cmd)
+        case "codex-rc" if args.value == "pair":
+            from agent_server import codex
+
+            return codex.pair()
+        case "awake" | "claude-rc" | "codex-rc":
+            return cmd_set({PARTS[args.cmd]: args.value == "on"})
+        case "on" | "off":
+            return cmd_set(dict.fromkeys(PARTS.values(), args.cmd == "on"))
+        case "ui":
+            from agent_server.ui.app import run
+
+            return run()
+        case "status":
+            return cmd_status()
+        case "daemon":
+            from agent_server import daemon
+
+            return daemon.run(args.repo)
+    return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main())

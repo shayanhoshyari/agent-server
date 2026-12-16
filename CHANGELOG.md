@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.0 - 2026-12-15
+
+- New part, **codex-rc**: a `codex remote-control` server kept running from the repo root, so the ChatGPT app can start Codex sessions on the Mac. Its sessions get full access with no approval prompts, set by flags on its command only. `agent-server codex-rc pair` prints the code the ChatGPT app asks for the first time. `codex` must be on the daemon's `PATH`, in the same folder as `claude`.
+- **Breaking:** `rc` is renamed `claude-rc`: `agent-server claude-rc on | off`, with no alias. Top-level `logs` becomes `claude-rc logs` (and `codex-rc logs`), and `rc.log` becomes `claude-rc.log`. `state.json` now holds `claude_rc` and `codex_rc`; an old `rc` key is read as `claude_rc`. The socket's `set` takes `claude_rc` and `codex_rc`. `agent-server on | off` covers all three parts.
+- The dashboard shows codex-rc's line (`c` toggles it), Codex's limits (`5h` and `week`) under Claude's, and a `codex` sessions section, with phone-started ones marked. It reads them from Codex's app-servers.
+- The code is now a `uv` package in `src/agent_server/`, with tests, instead of one script. The LaunchAgent runs `bin/agent-server daemon`, so an existing install needs `./install --repo PATH` again.
+
 ## 0.2.0 - 2026-12-14
 
 - Sessions started from the phone run their shell commands in bash (`SHELL=/bin/bash`), and no longer inherit the daemon's `VIRTUAL_ENV`, which made `uv` print a warning in every tool call.

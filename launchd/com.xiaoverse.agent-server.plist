@@ -7,11 +7,7 @@
   <string>com.xiaoverse.agent-server</string>
   <key>ProgramArguments</key>
   <array>
-    <string>{{UV}}</string>
-    <string>run</string>
-    <string>--no-project</string>
-    <string>--script</string>
-    <string>{{DIR}}/scripts/agent_server.py</string>
+    <string>{{DIR}}/bin/agent-server</string>
     <string>daemon</string>
     <string>--repo</string>
     <string>{{REPO}}</string>

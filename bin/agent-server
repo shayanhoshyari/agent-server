@@ -1,1 +1,2 @@
-../scripts/agent_server.py
+#!/bin/sh
+exec uv run --quiet --frozen --no-dev --project "$(dirname "$(dirname "$(realpath "$0")")")" agent-server "$@"
