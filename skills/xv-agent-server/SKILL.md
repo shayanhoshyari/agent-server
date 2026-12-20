@@ -16,13 +16,7 @@ agent-server on|off              # all three together
 ```
 
 - Each `on` or `off` prints the status after the change. Report the status lines back as they are.
-- **Before turning claude-rc or codex-rc off** (or `off` for all), check whether this session was started from the phone through that server. This prints `claude-rc` or `codex-rc` if one of this session's ancestors is that server:
-
-  ```bash
-  p=$PPID; while [ "$p" -gt 1 ]; do c=$(ps -o command= -p "$p"); case "$c" in *"claude remote-control --name"*) echo claude-rc;; *"codex remote-control --no-daemon"*) echo codex-rc;; esac; p=$(ps -o ppid= -p "$p" | tr -d ' '); done
-  ```
-
-  If it prints the server being turned off, that ends this session along with every other one started from the phone through it: warn and confirm first. Sessions started with `claude` or `codex` in a terminal stay either way.
+- `off` refuses when this session runs inside the server it would stop, since that ends this session: ask the user before re-running it with `--force`.
 - **Pairing the ChatGPT app.** When the phone asks for a code to connect to this Mac, run `agent-server codex-rc pair` and give the user the code it prints, with its expiry and the line saying where to enter it. It needs codex-rc running. Pairing is needed once, not after each restart.
 - `awake` is paused on battery by design, not an error; it comes back when the Mac is plugged in.
 - `error: sudo -n pmset failed` means the sudoers rule is missing: ask the user to run `scripts/install_sudoers.py` themselves, since it asks for their password. Do not run `sudo` yourself.

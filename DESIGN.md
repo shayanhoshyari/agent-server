@@ -66,7 +66,7 @@ The daemon is the only process that acts, reads macOS, or writes a file. Clients
   - after starting codex-rc, finds its control socket (see [Details](#details));
   - takes an exclusive `flock` on `daemon.lock` at start, so a second daemon exits. The OS drops the lock if the daemon dies;
   - on a normal stop (launchd's SIGTERM, or SIGINT when run by hand), sets `disablesleep` 0 and stops both servers before it exits. `disablesleep` is a persistent macOS setting, and with no daemon nothing would pause it on battery.
-- **Restarts.** A daemon restart also restarts both remote-control servers and ends the sessions started from the phone: a normal stop stops them, and after a crash or `kill -9` the new daemon stops the ones left over (see above) and starts its own. That is fine: it is rare (a crash, or an install reloading it), and a conversation can be resumed from the phone.
+- **Restarts.** A daemon restart also restarts both remote-control servers and ends the sessions started from the phone: a normal stop stops them, and after a crash or `kill -9` the new daemon stops the ones left over (see above) and starts its own. That is fine: it is rare (a crash, or an install reloading it), and a conversation can be resumed from the phone. An install that reloads the daemon from a phone session is killed along with it before it can load it again, which leaves the Mac offline, so run `./install` from a terminal. The xiaoverse repo-wide installer refuses in that case, and with `--force` reloads the daemon from a detached process.
 - **Socket** (`daemon.sock`, a Unix socket, mode 0600). One JSON request per line, one JSON reply per line. Only your user can open it, unlike a localhost port. Requests:
   - `{"op": "status"}`;
   - `{"op": "set", "awake": true}`, with any of `awake`, `claude_rc` and `codex_rc`, as booleans;
@@ -79,7 +79,7 @@ The daemon is the only process that acts, reads macOS, or writes a file. Clients
 
 On battery with awake on, the daemon lets the Mac sleep again (`disablesleep` 0) and posts a macOS notification, "Awake paused: on battery". If the lid is already closed, it also runs `pmset sleepnow`, since the lid-close event that would have put the Mac to sleep has passed. Plugging back in while the Mac is awake turns awake on again. `claude remote-control` survives the sleep and reconnects on wake. While the Mac sleeps, the phone app shows sessions started with `claude` in a terminal as disconnected, but may still show those started from the phone as connected.
 
-Turning claude-rc off ends the Claude sessions started from the phone, since they are children of `claude remote-control`. Sessions started with `claude` in a terminal are separate processes and stay on the phone through the global Remote Control setting. Turning codex-rc off likewise ends the Codex sessions started from the phone, which run inside `codex remote-control`; terminal `codex` sessions run in Codex's own server and stay. `SKILL.md` says this, so an agent in a phone-started session warns and confirms before turning its server off.
+Turning claude-rc off ends the Claude sessions started from the phone, since they are children of `claude remote-control`. Sessions started with `claude` in a terminal are separate processes and stay on the phone through the global Remote Control setting. Turning codex-rc off likewise ends the Codex sessions started from the phone, which run inside `codex remote-control`; terminal `codex` sessions run in Codex's own server and stay. So `claude-rc off`, `codex-rc off` and `off` refuse when the command runs inside the server it would stop (that server's `pid` from the daemon's status is one of its ancestors): they print an error naming the server, change nothing, and exit 1. An agent takes that to the user, and with `--force` the command turns the server off and the session ends. `awake off` is never refused.
 
 ## Command line
 
@@ -87,14 +87,15 @@ Turning claude-rc off ends the Claude sessions started from the phone, since the
 agent-server ui              live dashboard: toggles, limits, sessions, md-viewer (see ui)
 agent-server status          status once, for agents
 agent-server awake on | off
-agent-server claude-rc on | off | logs
-agent-server codex-rc on | off | logs | pair
-agent-server on | off        all three parts together
+agent-server claude-rc on | off [--force] | logs
+agent-server codex-rc on | off [--force] | logs | pair
+agent-server on | off [--force]
+                             all three parts together
 agent-server daemon --repo PATH
                              run by launchd, not by hand
 ```
 
-With no subcommand it prints help. If the daemon is not running, a command says so and points to `./install --repo PATH`, exiting 1. `on` and `off`, for a part or for all, print the status after the change. `logs` tails that server's log. `codex-rc pair` prints a code for pairing the ChatGPT app, see [codex-rc pair](#codex-rc-pair).
+With no subcommand it prints help. If the daemon is not running, a command says so and points to `./install --repo PATH`, exiting 1. `on` and `off`, for a part or for all, print the status after the change. `--force` lets `off` stop a server the command runs inside, see above. `logs` tails that server's log. `codex-rc pair` prints a code for pairing the ChatGPT app, see [codex-rc pair](#codex-rc-pair).
 
 Status looks like:
 

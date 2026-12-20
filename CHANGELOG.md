@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- `claude-rc off`, `codex-rc off` and `off` refuse when run from a session started through the server they would stop, since that ends the session; `--force` turns it off anyway.
+
 ## 0.3.1 - 2026-12-16
 
 - The dashboard is readable on light terminals: it asks the terminal for its background color and uses a darker palette on a light one, following a switch while it is open.

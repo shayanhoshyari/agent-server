@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import json
+import os
 import socket
+import subprocess
 import sys
 import time
 from datetime import datetime
@@ -92,3 +94,25 @@ def print_reply(reply: dict | None) -> int:
         return 1
     print("\n".join(describe(reply["state"])))
     return 0
+
+
+def ancestors() -> set[int]:
+    """This process and its ancestors, from `ps`."""
+    out, p = set(), os.getpid()
+    while p > 1 and p not in out:
+        out.add(p)
+        r = subprocess.run(["ps", "-o", "ppid=", "-p", str(p)], capture_output=True, text=True, check=False)
+        try:
+            p = int(r.stdout)
+        except ValueError:
+            break
+    return out
+
+
+def inside(state: dict, change: dict[str, bool], mine: set[int]) -> list[str]:
+    """The servers `change` turns off that this process runs inside, by their CLI names."""
+    return [
+        key.replace("_", "-")
+        for key in ("claude_rc", "codex_rc")
+        if change.get(key) is False and state[key]["pid"] in mine
+    ]

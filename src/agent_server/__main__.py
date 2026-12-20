@@ -36,7 +36,17 @@ def cmd_status() -> int:
     return client.print_reply(reply)
 
 
-def cmd_set(change: dict[str, bool]) -> int:
+def cmd_set(change: dict[str, bool], force: bool = False) -> int:
+    if not force and False in (change.get("claude_rc"), change.get("codex_rc")):
+        status = client.request({"op": "status"})
+        if status and status["ok"]:
+            for name in client.inside(status["state"], change, client.ancestors()):
+                print(
+                    f"error: this command runs inside {name}, so turning it off would end this session; "
+                    "ask the user, then re-run with --force",
+                    file=sys.stderr,
+                )
+                return 1
     return client.print_reply(client.request({"op": "set", **change}))
 
 
@@ -55,14 +65,15 @@ def main() -> int:
     sub.add_parser("ui", help="live dashboard: toggles, md-viewer servers")
     sub.add_parser("status", help="status once, for agents")
     sub.add_parser("awake", help="turn awake on or off").add_argument("value", choices=["on", "off"])
-    sub.add_parser("claude-rc", help="turn claude-rc on or off, or tail its log").add_argument(
-        "value", choices=["on", "off", "logs"]
-    )
-    sub.add_parser("codex-rc", help="turn codex-rc on or off, tail its log, or pair the phone").add_argument(
-        "value", choices=["on", "off", "logs", "pair"]
-    )
+    force = "with off: turn off the server this command runs inside, ending this session"
+    p = sub.add_parser("claude-rc", help="turn claude-rc on or off, or tail its log")
+    p.add_argument("value", choices=["on", "off", "logs"])
+    p.add_argument("--force", action="store_true", help=force)
+    p = sub.add_parser("codex-rc", help="turn codex-rc on or off, tail its log, or pair the phone")
+    p.add_argument("value", choices=["on", "off", "logs", "pair"])
+    p.add_argument("--force", action="store_true", help=force)
     sub.add_parser("on", help="all three parts on")
-    sub.add_parser("off", help="all three parts off")
+    sub.add_parser("off", help="all three parts off").add_argument("--force", action="store_true", help=force)
     p = sub.add_parser("daemon", help="run by launchd, not by hand")
     p.add_argument("--repo", required=True, help="folder the servers run in; claude-rc is named after it")
     args = parser.parse_args()
@@ -78,9 +89,9 @@ def main() -> int:
 
             return codex.pair()
         case "awake" | "claude-rc" | "codex-rc":
-            return cmd_set({PARTS[args.cmd]: args.value == "on"})
+            return cmd_set({PARTS[args.cmd]: args.value == "on"}, getattr(args, "force", False))
         case "on" | "off":
-            return cmd_set(dict.fromkeys(PARTS.values(), args.cmd == "on"))
+            return cmd_set(dict.fromkeys(PARTS.values(), args.cmd == "on"), getattr(args, "force", False))
         case "ui":
             from agent_server.ui.app import run
 

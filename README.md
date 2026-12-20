@@ -74,15 +74,15 @@ Run `claude` in the `--repo` folder once first and accept the workspace trust pr
 ## Use
 
 ```bash
-agent-server on | off              # all three parts
+agent-server on | off [--force]    # all three parts
 agent-server awake on | off
-agent-server claude-rc on | off | logs
-agent-server codex-rc on | off | logs | pair
+agent-server claude-rc on | off [--force] | logs
+agent-server codex-rc on | off [--force] | logs | pair
 agent-server status
 agent-server ui                    # the dashboard
 ```
 
-Or ask Claude ("keep the Mac awake", "is the phone server up?"); the skill knows these commands. Turning claude-rc or codex-rc off ends the sessions started from the phone through it.
+Or ask Claude ("keep the Mac awake", "is the phone server up?"); the skill knows these commands. Turning claude-rc or codex-rc off ends the sessions started from the phone through it; from such a session, `off` refuses unless given `--force`.
 
 ## Uninstall
 
