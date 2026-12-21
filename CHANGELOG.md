@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Remote-control servers default `BASH_ENV` to `~/.bash_env`, so non-interactive Bash commands can load startup settings such as direnv.
+
+- New part, **agy-rc**, for Antigravity app sessions. The dashboard adds the `g` toggle, Antigravity usage limits and live sessions, with app-started sessions marked `phone`.
+
 - `claude-rc off`, `codex-rc off` and `off` refuse when run from a session started through the server they would stop, since that ends the session; `--force` turns it off anyway.
 
 ## 0.3.1 - 2026-12-16

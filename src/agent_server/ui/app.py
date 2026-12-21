@@ -23,7 +23,7 @@ from agent_server.ui.style import ASK_BACKGROUND, read_background
 from agent_server.ui.usage import Usage
 
 BACKGROUND_SECONDS = 5
-KEYS = {"a": "awake", "r": "claude_rc", "c": "codex_rc"}
+KEYS = {"a": "awake", "r": "claude_rc", "c": "codex_rc", "g": "agy_rc"}
 
 
 def run() -> int:
@@ -38,7 +38,8 @@ def run() -> int:
     state: dict | None = None
     sockets = Sockets()
     src = Sources(Usage(), CodexLimits(sockets), CodexSessions(sockets), MdViewers())
-    for poller in (src.usage, src.codex_limits, src.codex_sessions, src.mdv):
+    pollers = (src.usage, src.codex_limits, src.codex_sessions, src.agy_limits, src.agy_sessions, src.mdv)
+    for poller in pollers:
         poller.start()
     sessions_at = 0.0
     note, note_until, tick = "", 0.0, 0
@@ -103,6 +104,10 @@ def run() -> int:
                     key = ""
                 if state and key in KEYS:
                     part = KEYS[key]
+                    if part not in state["wanted"]:
+                        say("reload the daemon to enable agy-rc")
+                        draw()
+                        continue
                     say(f"turning {part.replace('_', '-')} {'off' if state['wanted'][part] else 'on'}...")
                     draw()
                     reply = request({"op": "set", part: not state["wanted"][part]})
@@ -111,7 +116,7 @@ def run() -> int:
                     else:
                         note_until = 0
                 elif key == "m":
-                    for poller in (src.usage, src.codex_limits, src.codex_sessions, src.mdv):
+                    for poller in pollers:
                         poller.refresh()
                     sessions_at = 0.0
                 elif key.isdigit() and key != "0":

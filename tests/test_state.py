@@ -14,21 +14,22 @@ def test_old_rc_key_reads_as_claude_rc(tmp_path: Path) -> None:
     f = tmp_path / "state.json"
     f.write_text(json.dumps({"awake": True, "rc": True}))
     wanted = load_wanted(f)
-    assert wanted == {"awake": True, "claude_rc": True, "codex_rc": False}
+    assert wanted == {"awake": True, "claude_rc": True, "codex_rc": False, "agy_rc": False}
     save_wanted(wanted, f)
-    assert json.loads(f.read_text()) == {"awake": True, "claude_rc": True, "codex_rc": False}
+    assert json.loads(f.read_text()) == {"awake": True, "claude_rc": True, "codex_rc": False, "agy_rc": False}
 
 
 def test_new_key_wins_over_old(tmp_path: Path) -> None:
     f = tmp_path / "state.json"
     f.write_text(json.dumps({"rc": True, "claude_rc": False, "codex_rc": True}))
-    assert load_wanted(f) == {"awake": False, "claude_rc": False, "codex_rc": True}
+    assert load_wanted(f) == {"awake": False, "claude_rc": False, "codex_rc": True, "agy_rc": False}
 
 
 def test_missing_or_broken(tmp_path: Path) -> None:
-    assert load_wanted(tmp_path / "none.json") == {"awake": False, "claude_rc": False, "codex_rc": False}
+    off = {"awake": False, "claude_rc": False, "codex_rc": False, "agy_rc": False}
+    assert load_wanted(tmp_path / "none.json") == off
     (tmp_path / "bad.json").write_text("[1")
-    assert load_wanted(tmp_path / "bad.json") == {"awake": False, "claude_rc": False, "codex_rc": False}
+    assert load_wanted(tmp_path / "bad.json") == off
 
 
 def server(**kw: object) -> dict:
@@ -49,10 +50,11 @@ def test_status_lines() -> None:
     since = time.time() - 600
     state = {
         "repo": str(Path.home() / "code" / "myrepo"),
-        "wanted": {"awake": False, "claude_rc": True, "codex_rc": True},
+        "wanted": {"awake": False, "claude_rc": True, "codex_rc": True, "agy_rc": True},
         "awake": {"on": False, "power": "ac", "charge": 90, "lid_closed": False, "error": None},
         "claude_rc": server(running=True, pid=4821, since=since),
-        "codex_rc": server(failed=True, error="codex not found on PATH", socket=None),
+        "codex_rc": server(failed=True, tries=3, error="codex not found on PATH", socket=None),
+        "agy_rc": server(running=True, pid=4840, since=since, name="example-mac", auth="ok"),
     }
     lines = describe(state)
     assert lines[0] == "awake      wanted OFF, off"
@@ -63,3 +65,9 @@ def test_status_lines() -> None:
     assert describe(state)[2].endswith(", pid 4830, socket not found")
     state["codex_rc"]["socket"] = "/tmp/x.sock"
     assert describe(state)[2].endswith(", pid 4830, folder chosen on the phone")
+    assert describe(state)[3].endswith(", pid 4840, as example-mac")
+    state["agy_rc"]["auth"] = "unauthenticated"
+    assert describe(state)[3].endswith(", pid 4840, signed out: unauthenticated")
+    conflict = "another agy server runs (pid 5120); stop it with: kill 5120"
+    state["agy_rc"] = server(failed=True, error=conflict, name=None, auth=None)
+    assert describe(state)[3] == f"agy-rc     wanted ON, failed: {conflict}"

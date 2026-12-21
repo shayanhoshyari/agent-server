@@ -10,8 +10,8 @@ from agent_server import __main__ as cli
 from agent_server import client
 
 
-def state(claude_pid: int | None, codex_pid: int | None) -> dict:
-    return {"claude_rc": {"pid": claude_pid}, "codex_rc": {"pid": codex_pid}}
+def state(claude_pid: int | None, codex_pid: int | None, agy_pid: int | None = None) -> dict:
+    return {"claude_rc": {"pid": claude_pid}, "codex_rc": {"pid": codex_pid}, "agy_rc": {"pid": agy_pid}}
 
 
 def test_ancestors_include_this_process_and_its_parent() -> None:
@@ -54,3 +54,16 @@ def test_force_and_other_parts_go_through(sent: list[dict]) -> None:
     assert cli.cmd_set({"codex_rc": False}) == 0
     assert cli.cmd_set({"awake": False}) == 0
     assert [r["op"] for r in sent] == ["set", "status", "set", "set"]
+
+
+@pytest.mark.parametrize("change", [{"agy_rc": False}, {key: False for key in cli.PARTS.values()}])
+def test_agy_refuses_off_from_inside(
+    change: dict, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    def request(req: dict) -> dict:
+        assert req == {"op": "status"}
+        return {"ok": True, "state": state(None, None, os.getpid())}
+
+    monkeypatch.setattr(client, "request", request)
+    assert cli.cmd_set(change) == 1
+    assert "inside agy-rc" in capsys.readouterr().err

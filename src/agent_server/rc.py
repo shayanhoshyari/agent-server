@@ -31,7 +31,7 @@ class Server:
     logged line by line to `out`. `wanted` says whether it should run; `lock` is the daemon's, held
     around a retry; `changed` pushes the new state to watchers. `after_start`, if given, runs as a
     task after each start, such as finding codex-rc's socket; what it learns goes in `extra`, which
-    the snapshot carries and each start clears.
+    the snapshot carries and each start clears. `before_start` can block a launch with an error.
     """
 
     def __init__(
@@ -48,6 +48,7 @@ class Server:
         changed: Callable[[], Awaitable[None]],
         after_start: Callable[[asyncio.subprocess.Process], Coroutine[Any, Any, None]] | None = None,
         extra: dict | None = None,
+        before_start: Callable[[], str | None] | None = None,
     ) -> None:
         self.name = name
         self.exe = exe
@@ -60,6 +61,7 @@ class Server:
         self.lock = lock
         self.changed = changed
         self.after_start = after_start
+        self.before_start = before_start
         self.blank = dict(extra or {})
         self.extra = dict(self.blank)
         self.proc: asyncio.subprocess.Process | None = None
@@ -120,6 +122,15 @@ class Server:
             self.error = f"{self.exe} not found on PATH"
             self.exited(uptime=0)
             return
+        if self.before_start:
+            blocker = await asyncio.to_thread(self.before_start)
+            if blocker:
+                self.error = blocker
+                self.failed = True
+                self.tries = 0
+                log.error("%s: %s", self.name, blocker)
+                self.out.error("%s", blocker)
+                return
         try:
             proc = await asyncio.create_subprocess_exec(
                 *cmd,

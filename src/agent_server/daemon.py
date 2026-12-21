@@ -14,8 +14,9 @@ import subprocess
 import sys
 from pathlib import Path
 
-from agent_server import awake
+from agent_server import agy, awake
 from agent_server.paths import (
+    AGY_RC_LOG,
     CLAUDE_RC_LOG,
     CODEX_RC_LOG,
     DAEMON_LOG,
@@ -30,12 +31,12 @@ from agent_server.rc import Server
 POLL_SECONDS = 30
 LOG_BYTES = 10 * 1024 * 1024
 LOG_BACKUPS = 2
-PARTS = ("awake", "claude_rc", "codex_rc")
-SERVERS = ("claude_rc", "codex_rc")
+PARTS = ("awake", "claude_rc", "codex_rc", "agy_rc")
 
 log = logging.getLogger("daemon")
 claude_rc_out = logging.getLogger("claude-rc")
 codex_rc_out = logging.getLogger("codex-rc")
+agy_rc_out = logging.getLogger("agy-rc")
 
 
 def load_wanted(path: Path = STATE_FILE) -> dict[str, bool]:
@@ -59,6 +60,7 @@ def save_wanted(wanted: dict[str, bool], path: Path = STATE_FILE) -> None:
 def server_env(shell: str | None = None) -> dict[str, str]:
     """The environment for a remote-control server, which its sessions inherit (see DESIGN.md)."""
     env = {k: v for k, v in os.environ.items() if k != "VIRTUAL_ENV"}
+    env.setdefault("BASH_ENV", str(Path.home() / ".bash_env"))
     if shell:
         env["SHELL"] = shell
     return env
@@ -132,7 +134,39 @@ class Daemon:
                 after_start=self.find_codex_socket,
                 extra={"socket": None},
             ),
+            "agy_rc": Server(
+                name="agy-rc",
+                exe="agy",
+                args=["remote-control", "serve"],
+                cwd=repo,
+                env=server_env(shell="/bin/bash"),
+                out=agy_rc_out,
+                stop_signal=signal.SIGTERM,
+                wanted=lambda: self.wanted["agy_rc"],
+                lock=self.lock,
+                changed=self.push,
+                before_start=agy.start_blocker,
+                after_start=self.read_agy_name,
+                extra={"name": None, "auth": None},
+            ),
         }
+
+    async def check_agy(self) -> None:
+        server = self.servers["agy_rc"]
+        proc = server.proc
+        if proc is None or proc.returncode is not None:
+            return
+        name, auth = await asyncio.to_thread(agy.read_status, proc.pid, server.cwd, server.env)
+        if server.proc is proc and proc.returncode is None:
+            server.extra.update(name=name, auth=auth)
+
+    # Refresh the configured name before the first scheduled auth check.
+    async def read_agy_name(self, proc: asyncio.subprocess.Process) -> None:
+        server = self.servers["agy_rc"]
+        name = await asyncio.to_thread(agy.read_name)
+        if server.proc is proc and proc.returncode is None:
+            server.extra["name"] = name
+            await self.push()
 
     async def find_codex_socket(self, proc: asyncio.subprocess.Process) -> None:
         """codex-rc makes a new control socket each start, with no flag to name it: ask `lsof`."""
@@ -240,7 +274,7 @@ class Daemon:
             elif op == "set":
                 change = {k: req[k] for k in PARTS if k in req}
                 if not change or not all(isinstance(v, bool) for v in change.values()):
-                    reply({"ok": False, "error": "set needs awake, claude_rc or codex_rc as booleans"})
+                    reply({"ok": False, "error": "set needs awake, claude_rc, codex_rc or agy_rc as booleans"})
                     return
                 await self.apply(change)
                 reply({"ok": True, "state": self.snapshot()})
@@ -269,6 +303,7 @@ class Daemon:
             await asyncio.sleep(POLL_SECONDS)
             async with self.lock:
                 self.reconcile_awake()
+            await self.check_agy()
             await self.push()
 
     async def shutdown(self) -> None:
@@ -328,7 +363,7 @@ def run(repo: str) -> int:
     log.addHandler(rotating(DAEMON_LOG))
     if sys.stderr.isatty():
         log.addHandler(logging.StreamHandler())
-    for out, path in ((claude_rc_out, CLAUDE_RC_LOG), (codex_rc_out, CODEX_RC_LOG)):
+    for out, path in ((claude_rc_out, CLAUDE_RC_LOG), (codex_rc_out, CODEX_RC_LOG), (agy_rc_out, AGY_RC_LOG)):
         out.setLevel(logging.INFO)
         out.addHandler(rotating(path))
         out.propagate = False

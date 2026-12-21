@@ -44,12 +44,14 @@ def home_short(path: str) -> str:
     return "~" + path[len(home) :] if path == home or path.startswith(home + "/") else path
 
 
-def describe_server(r: dict, log: str, running: str) -> str:
+def describe_server(r: dict, log: str, running: str | None) -> str:
     """A remote-control server's state after `wanted ...,`; `running` is the detail while it runs."""
     if r["running"]:
         since = datetime.fromtimestamp(r["since"]).strftime("%H:%M")
-        return f"running since {since}, pid {r['pid']}, {running}"
+        return f"running since {since}, pid {r['pid']}" + (f", {running}" if running else "")
     if r["failed"]:
+        if r["tries"] == 0:
+            return f"failed: {r['error']}"
         out = f"failed after {r['max_tries']} tries, see {log}"
         return out + f" (last: {r['error']})" if r["error"] else out
     if r["retry_at"]:
@@ -66,6 +68,11 @@ def codex_detail(x: dict) -> str:
     return "socket not found"
 
 
+def agy_auth_warning(server: dict) -> str | None:
+    auth = server["auth"]
+    return f"signed out: {auth}" if auth and auth != "ok" else None
+
+
 def describe(state: dict) -> list[str]:
     wanted, a = state["wanted"], state["awake"]
     if a["error"]:
@@ -78,11 +85,16 @@ def describe(state: dict) -> list[str]:
         awake = "off"
     claude = describe_server(state["claude_rc"], "claude-rc.log", f"sessions start in {home_short(state['repo'])}")
     codex = describe_server(state["codex_rc"], "codex-rc.log", codex_detail(state["codex_rc"]))
-    return [
+    lines = [
         f"awake      wanted {on_off(wanted['awake'])}, {awake}",
         f"claude-rc  wanted {on_off(wanted['claude_rc'])}, {claude}",
         f"codex-rc   wanted {on_off(wanted['codex_rc'])}, {codex}",
     ]
+    if g := state.get("agy_rc"):
+        detail = agy_auth_warning(g) or (f"as {g['name']}" if g["name"] else None)
+        agy = describe_server(g, "agy-rc.log", detail)
+        lines.append(f"agy-rc     wanted {on_off(wanted['agy_rc'])}, {agy}")
+    return lines
 
 
 def print_reply(reply: dict | None) -> int:
@@ -113,6 +125,6 @@ def inside(state: dict, change: dict[str, bool], mine: set[int]) -> list[str]:
     """The servers `change` turns off that this process runs inside, by their CLI names."""
     return [
         key.replace("_", "-")
-        for key in ("claude_rc", "codex_rc")
-        if change.get(key) is False and state[key]["pid"] in mine
+        for key in ("claude_rc", "codex_rc", "agy_rc")
+        if change.get(key) is False and state.get(key, {}).get("pid") in mine
     ]

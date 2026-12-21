@@ -35,10 +35,11 @@ def state() -> dict:
     now = time.time()
     return {
         "repo": REPO,
-        "wanted": {"awake": True, "claude_rc": True, "codex_rc": True},
+        "wanted": {"awake": True, "claude_rc": True, "codex_rc": True, "agy_rc": True},
         "awake": {"on": True, "power": "ac", "charge": 92, "lid_closed": True, "error": None},
         "claude_rc": server(4821, now - 3 * 3600),
         "codex_rc": server(4830, now - 3 * 3600, socket="/tmp/codex-daemon-501/abc"),
+        "agy_rc": server(4840, now - 3 * 3600, name="example-mac", auth="ok"),
     }
 
 
@@ -93,7 +94,13 @@ def sources() -> Sources:
     mdv = MdViewers()
     mdv.read_at = now
     mdv.servers = [{"root": REPO, "url": "http://127.0.0.1:63774/"}]
-    return Sources(usage, limits, codex, mdv, claude)
+    src = Sources(usage, limits, codex, mdv, claude_sessions=claude)
+    src.agy_limits.rows = [{"label": "week", "pct": 35, "resets": "Dec 21 at 11am"}]
+    src.agy_sessions.read_at = now
+    src.agy_sessions.sessions = [
+        {"name": "Review agent status", "cwd": REPO, "state": "busy", "started": now - 120, "pids": {4840}, "url": None}
+    ]
+    return src
 
 
 def plain(lines: list[str]) -> str:
@@ -122,7 +129,7 @@ def test_fallbacks(cols: int) -> None:
     s = state()
     s["wanted"]["codex_rc"] = True
     s["codex_rc"] = {**s["codex_rc"], "running": False, "pid": None, "since": None, "socket": None}
-    s["codex_rc"].update(failed=True, error="codex not found on PATH")
+    s["codex_rc"].update(failed=True, tries=3, error="codex not found on PATH")
     src = sources()
     src.codex_sessions.sessions, src.codex_sessions.down = [], True
     src.codex_limits.rows, src.codex_limits.error = [], "couldn't read codex limits"
@@ -145,6 +152,9 @@ def test_parts_and_sections_at_80() -> None:
     assert "codex · 2 sessions · 0 busy" in text
     assert re.search(r"Weight 1 +phone +realms/weight +idle", text)
     assert re.search(r"Inspect shell env +myrepo +error", text)
+    assert re.search(r"agy-rc +ON +up 3h 0m · pid 4840 · example-mac", text)
+    assert "agy · 1 session · 1 busy" in text
+    assert re.search(r"Review agent status +phone +myrepo +busy", text)
     assert "http://127.0.0.1:63774/" in text
 
 
@@ -153,15 +163,18 @@ def test_limits_line_up_across_groups() -> None:
     rows = [line for line in lines if "resets" in line]
     assert [line.split()[1] for line in rows[:1]] == ["claude"]
     assert any(line.split()[1:3] == ["codex", "5h"] for line in rows)
+    assert any(line.split()[1:3] == ["agy", "week"] for line in rows)
     assert len({line.index("%") for line in rows}) == 1  # percents in one column
     assert len({line.index("resets") for line in rows}) == 1
 
 
 def test_footer_shortens() -> None:
     wide = plain(frame(state(), sources(), tick=0, note="", cols=120)).splitlines()[-1]
-    narrow = plain(frame(state(), sources(), tick=0, note="", cols=66)).splitlines()[-1]
+    narrow = plain(frame(state(), sources(), tick=0, note="", cols=80)).splitlines()[-1]
     assert "m refresh · ctrl-c quit" in wide
-    assert "c codex-rc · 1-9 open · m · ctrl-c" in narrow
+    assert "g agy-rc · 1-9 open · m · ctrl-c" in narrow
+    smallest = plain(frame(state(), sources(), tick=0, note="", cols=40)).splitlines()[-1]
+    assert "a · r · c · g · 1-9 · m · ctrl-c" in smallest
 
 
 def test_palette_follows_the_background(monkeypatch: pytest.MonkeyPatch) -> None:

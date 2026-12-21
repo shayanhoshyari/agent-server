@@ -1,4 +1,4 @@
-"""Usage limits: Claude's from `claude -p /usage`, and both groups' lines."""
+"""Usage limits: Claude's from `claude -p /usage`, and the dashboard's limit groups."""
 
 from __future__ import annotations
 
@@ -7,6 +7,7 @@ import shutil
 from datetime import datetime
 
 from agent_server.paths import STATE_DIR
+from agent_server.ui.agy import AgyLimits
 from agent_server.ui.codex import CodexLimits
 from agent_server.ui.poller import Poller, run_text
 from agent_server.ui.style import DIM, RED, WHITE, bar, fg, pct_color
@@ -63,11 +64,12 @@ def group(rows: list[dict], error: str | None, reading: str) -> tuple[list[dict]
     return rows, fg(RED, error) if error else None
 
 
-def usage_lines(usage: Usage, codex: CodexLimits, inner: int) -> list[str]:
-    """Two groups, `claude` and `codex`, with bars, percents and resets lined up across both."""
+def usage_lines(usage: Usage, codex: CodexLimits, agy: AgyLimits, inner: int) -> list[str]:
+    """The usage groups with bars, percents and resets lined up."""
     groups = [
         ("claude", *group(usage.rows, usage.error, "reading /usage...")),
         ("codex", *group(codex.rows, codex.error, "reading codex limits...")),
+        ("agy", *group(agy.rows, agy.error, "reading agy usage...")),
     ]
     every = [r for _, rows, _ in groups for r in rows]
     gw = max(len(name) for name, _, _ in groups)

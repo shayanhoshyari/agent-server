@@ -1,4 +1,4 @@
-"""Running sessions: Claude's from `~/.claude/sessions/`, and the rows of both sessions sections."""
+"""Running sessions: Claude's from `~/.claude/sessions/`, and the rows of the dashboard sections."""
 
 from __future__ import annotations
 
@@ -63,7 +63,7 @@ def claude_rows(sessions: list[dict], rc_pid: int | None) -> list[dict]:
 def session_lines(
     what: str, rows: list[dict], repo: str | None, inner: int, tick: int, empty: str = "none running"
 ) -> tuple[str, list[str]]:
-    """The divider title and the rows of a sessions section (`what` is `claude` or `codex`).
+    """The divider title and the rows of a sessions section.
 
     Each row has `name`, `cwd`, `state` (busy, idle or error), `started`, `phone` and `url` (or None).
     """
@@ -73,7 +73,7 @@ def session_lines(
         return title, [fg(DIM, empty)]
     names = [s["name"] for s in rows]
     folders = [rel_folder(s["cwd"], repo) for s in rows]
-    ages = [duration(time.time() - s["started"]) for s in rows]
+    ages = [duration(time.time() - s["started"]) if s["started"] is not None else "" for s in rows]
     tag_w = 7 if any(s["phone"] for s in rows) else 0  # "  phone"
     status_w = 5 if any(s["state"] == "error" for s in rows) else 4
     age_w = max(len(a) for a in ages)

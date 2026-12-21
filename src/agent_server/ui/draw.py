@@ -6,8 +6,9 @@ import time
 from dataclasses import dataclass, field
 from datetime import datetime
 
-from agent_server.client import home_short
+from agent_server.client import agy_auth_warning, home_short
 from agent_server.paths import SOCKET_SECONDS
+from agent_server.ui.agy import AgyLimits, AgySessions
 from agent_server.ui.codex import CodexLimits, CodexSessions
 from agent_server.ui.mdviewer import MdViewers, mdv_lines
 from agent_server.ui.sessions import claude_rows, session_lines
@@ -37,6 +38,8 @@ class Sources:
     codex_limits: CodexLimits
     codex_sessions: CodexSessions
     mdv: MdViewers
+    agy_limits: AgyLimits = field(default_factory=AgyLimits)
+    agy_sessions: AgySessions = field(default_factory=AgySessions)
     claude_sessions: list[dict] = field(default_factory=list)
 
 
@@ -92,19 +95,26 @@ def part_lines(state: dict, tick: int) -> list[str]:
     else:
         codex_detail = fg(YELLOW, "socket not found")
     codex = server_line(head, x, "codex-rc", wanted["codex_rc"], tick, codex_detail)
-    return [awake, claude, codex]
+    lines = [awake, claude, codex]
+    if g := state.get("agy_rc"):
+        warning = agy_auth_warning(g)
+        detail = fg(YELLOW, warning) if warning else g["name"]
+        lines.append(server_line(head, g, "agy-rc", wanted["agy_rc"], tick, detail, warned=bool(warning)))
+    return lines
 
 
-def server_line(head, r: dict, name: str, want: bool, tick: int, detail: str | None) -> str:
+def server_line(head, r: dict, name: str, want: bool, tick: int, detail: str | None, *, warned: bool = False) -> str:
     """A remote-control server's part line: uptime, process ID and `detail` while it runs."""
     if r["running"]:
-        pulse = GREEN if tick % 2 == 0 else PULSE
+        pulse = YELLOW if warned else (GREEN if tick % 2 == 0 else PULSE)
         since = duration(time.time() - r["since"]) if r["since"] else "?"
         text = f"up {fg(WHITE, since, True)} {fg(DIM, '·')} pid {r['pid']}"
         if detail:
             text += f" {fg(DIM, '·')} {detail}"
         return head(pulse, name, want) + text
     if r["failed"]:
+        if r["tries"] == 0:
+            return head(RED, name, want) + fg(RED, f"failed: {r['error']}")
         last = f" ({r['error']})" if r["error"] else ""
         return head(RED, name, want) + fg(RED, f"failed after {r['max_tries']} tries{last}, see {name}.log")
     if r["retry_at"]:
@@ -123,6 +133,7 @@ def footer(w: int) -> str:
         ("a", "awake"),
         ("r", "claude-rc"),
         ("c", "codex-rc"),
+        ("g", "agy-rc"),
         ("1-9", "open"),
         ("m", "refresh"),
         ("ctrl-c", "quit"),
@@ -130,7 +141,10 @@ def footer(w: int) -> str:
     full = join(keys)
     if visible(full) + 6 <= w:  # "╰─ " and " ─╯"
         return full
-    return join([*keys[:4], ("m", ""), ("ctrl-c", "")])
+    short = join([*keys[:-2], ("m", ""), ("ctrl-c", "")])
+    if visible(short) + 6 <= w:
+        return short
+    return join([(k, "") for k, _ in keys])
 
 
 def frame(state: dict | None, src: Sources, tick: int, note: str, cols: int) -> list[str]:
@@ -158,7 +172,7 @@ def frame(state: dict | None, src: Sources, tick: int, note: str, cols: int) -> 
     if state:
         lines += [row(x) for x in part_lines(state, tick)]
         lines.append(row())
-    lines += [row(x) for x in usage_lines(src.usage, src.codex_limits, inner)]
+    lines += [row(x) for x in usage_lines(src.usage, src.codex_limits, src.agy_limits, inner)]
     lines.append(row())
     rc_pid = state["claude_rc"]["pid"] if state else None
     title, rows = session_lines("claude", claude_rows(src.claude_sessions, rc_pid), repo, inner, tick)
@@ -171,6 +185,11 @@ def frame(state: dict | None, src: Sources, tick: int, note: str, cols: int) -> 
     else:
         empty = "none running"
     title, rows = session_lines("codex", cs.sessions, repo, inner, tick, empty)
+    lines += [rule("├", title, "┤"), *(row(x) for x in rows), row()]
+    a = src.agy_sessions
+    agy_pid = state.get("agy_rc", {}).get("pid") if state else None
+    empty = a.error or ("reading..." if a.read_at is None else "none running")
+    title, rows = session_lines("agy", a.rows(agy_pid), repo, inner, tick, empty)
     lines += [rule("├", title, "┤"), *(row(x) for x in rows), row()]
     title, rows = mdv_lines(src.mdv, repo, inner)
     lines += [rule("├", title, "┤"), *(row(x) for x in rows), row()]

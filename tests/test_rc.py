@@ -12,7 +12,7 @@ from pathlib import Path
 
 import pytest
 
-from agent_server import rc
+from agent_server import daemon, rc
 
 
 def make(tmp_path: Path, exe: str, args: list[str] | None = None) -> rc.Server:
@@ -32,6 +32,21 @@ def make(tmp_path: Path, exe: str, args: list[str] | None = None) -> rc.Server:
         changed=changed,
         extra={"socket": None},
     )
+
+
+def test_server_env_sets_bash_startup_file(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("BASH_ENV", raising=False)
+    monkeypatch.setenv("VIRTUAL_ENV", "/example/venv")
+    monkeypatch.setenv("SHELL", "/bin/zsh")
+    env = daemon.server_env(shell="/bin/bash")
+    assert env["BASH_ENV"] == str(Path.home() / ".bash_env")
+    assert env["SHELL"] == "/bin/bash"
+    assert "VIRTUAL_ENV" not in env
+
+    monkeypatch.setenv("BASH_ENV", "/example/bash-startup")
+    env = daemon.server_env()
+    assert env["BASH_ENV"] == "/example/bash-startup"
+    assert env["SHELL"] == "/bin/zsh"
 
 
 def test_missing_command_fails_after_tries(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

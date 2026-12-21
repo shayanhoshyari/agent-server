@@ -12,6 +12,7 @@ LOCK = STATE_DIR / "daemon.lock"
 DAEMON_LOG = STATE_DIR / "daemon.log"
 CLAUDE_RC_LOG = STATE_DIR / "claude-rc.log"
 CODEX_RC_LOG = STATE_DIR / "codex-rc.log"
+AGY_RC_LOG = STATE_DIR / "agy-rc.log"
 
 # How long the daemon looks for codex-rc's control socket after a start.
 SOCKET_SECONDS = 10
